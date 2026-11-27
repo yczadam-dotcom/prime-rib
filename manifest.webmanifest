@@ -1,0 +1,32 @@
+{
+ "name": "Prime Rib Cook",
+ "short_name": "Prime Rib",
+ "description": "Reverse-sear prime rib tracker: schedule, probe log, pull projection, rest check and sear timer.",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#5b1820",
+ "theme_color": "#5b1820",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
