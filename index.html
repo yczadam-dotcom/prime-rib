@@ -225,7 +225,7 @@ function plan(){const C=atHM(S.carve),bone=S.cut==='bone',sear=C-15*MIN,Pp=solve
   const rp=Math.floor((sear-REST*MIN-tau(M.curves[keys()[0]],Pp)*MIN)/(5*MIN))*5*MIN,rin=S.roastIn!=null?S.roastIn:rp;
   return{C,bone,rp,rin,Pp,oven:rp-30*MIN,check:rin+150*MIN,cap:C-45*MIN,prep:C-20*MIN,sear,look:C-9*MIN,out:C-3*MIN};}
 const sorted=()=>S.readings.slice().sort((a,b)=>a.t-b.t);
-const isIn=(p,now)=>S.roastIn!=null||now>=p.rp+20*MIN;
+const isIn=(p,now)=>S.roastIn!=null||(now>=p.rp+20*MIN&&S.readings.some(r=>r.t>=p.rp));
 function lowR(p){return sorted().filter(r=>r.t>=p.rin&&(!S.pull||r.t<=S.pull.t));}
 function restR(){return S.pull?sorted().filter(r=>r.t>S.pull.t):[];}
 function scaleF(p){const a=M.curves[keys()[0]];let s=0,w=0;for(const r of lowR(p)){if(r.f<55||r.f>126)continue;const tm=tau(a,r.f);if(tm<=0)continue;const wi=r.f-50;s+=wi*((r.t-p.rin)/MIN)/tm;w+=wi;}return w?Math.min(2,Math.max(.5,s/w)):1;}
@@ -246,6 +246,7 @@ function learned(){if(!S.pull)return null;const rr=restR().filter(x=>!S.searStar
 
 function card(p,now){
   const L=sorted().slice(-1)[0],F=forecast(p);
+  if(S.roastIn!=null&&new Date(S.roastIn).toDateString()!==new Date(now).toDateString()&&now>p.C+3*3600000)return{chip:'Last cook finished',act:'Start a new cook',to:null,big:'—',note:'The last cook stays in the log below until you start a new one. Your carryover setting carries over.',btn:['newCook']};
   if(S.searEnd||(S.searStart&&now>=p.C))return{chip:'Carve',act:now<p.C?'Carve at '+fmt(p.C):'Carve and serve',to:now<p.C?p.C:null,cl:'until carving',note:'Cut along the bones to free the eye, then slice ¾ to 1 inch thick.',btn:[]};
   if(S.searStart){const el=Math.max(0,now-S.searStart);return{chip:'Searing at 500–550°F',act:el<6*MIN?'First look at 6:00':el<12*MIN?'Out when it’s deep brown all over':'Take it out now',timer:el,cl:'on the sear timer',note:'Carve at '+fmt(p.C)+'. The sear adds only about 1 to 2°F to the center.',alert:el>=12*MIN,btn:['searDone']};}
   if(S.pull){
@@ -260,6 +261,7 @@ function card(p,now){
     if(r<45)return{chip:'Resting, tented',act:'45-minute check at '+fmt(S.pull.t+45*MIN),to:S.pull.t+45*MIN,cl:'until the check',note:`It should read under ${th}°F then. `+fc,btn:foil};
     return{chip:S.foilOff?'Resting, foil off':'Resting, tented',act:'Oven to max at '+fmt(p.cap),to:p.cap,cl:'until the oven goes to max',note:'The oven is free for sides until then. '+fc,btn:foil};}
   if(!isIn(p,now)){
+    if(now>=p.rp+60*MIN)return{chip:'No cook running',act:'Next cook: carve at '+fmt(p.C),to:null,big:'—',note:`Change the carve time above to plan it. The oven goes on at ${fmt(p.oven)} and the roast goes in at ${fmt(p.rp)}; tap “Roast is in” when it does.`,btn:['in']};
     if(now>=p.rp)return{chip:'Roast in',act:'Roast in now',to:null,note:'Tap “Roast is in” so the schedule follows the real time.',alert:true,btn:['in']};
     if(now>=p.oven)return{chip:'Preheating',act:'Roast in at '+fmt(p.rp),to:p.rp,cl:'until the roast goes in',note:'Oven at 225°F, regular bake. Rack lower-middle with nothing above it, oven thermometer on the rack.',btn:['in']};
     return{chip:'Before the cook',act:'Oven on at '+fmt(p.oven),to:p.oven,cl:'until the oven goes on',note:'Keep the roast in the fridge until then. Counter time doesn’t help.',btn:['in']};}
@@ -270,7 +272,8 @@ function card(p,now){
   if(now<p.check)return{chip:'Low roast at 225°F',act:'Quick check at '+fmt(p.check),to:p.check,cl:'until the check',note:`Expect ${p.bone?'65–85':'85–95'}°F then; keep the door shut. Pull target ${F.tgt}°F. ${proj}`+asm,btn:['pull']};
   return{chip:'Low roast at 225°F',act:`Pull at ${F.tgt}°F`,to:F.tPull,cl:'until the projected pull',note:`${proj} Estimated ${Math.round(F.carveF)}°F at carving.`+asm,btn:['pull']};}
 
-const BTN={in:['Roast is in',()=>{S.roastIn=Date.now();save();}],pull:['Pulled it',doPull],foil:['Foil off',()=>{S.foilOff=Date.now();save();}],sear:['Start sear',()=>{S.searStart=Date.now();save();}],searDone:['Sear done',()=>{S.searEnd=Date.now();save();}]};
+const BTN={in:['Roast is in',()=>{S.roastIn=Date.now();save();}],pull:['Pulled it',doPull],foil:['Foil off',()=>{S.foilOff=Date.now();save();}],sear:['Start sear',()=>{S.searStart=Date.now();save();}],searDone:['Sear done',()=>{S.searEnd=Date.now();save();}],newCook:['New cook',()=>resetCook()]};
+function resetCook(){S=Object.assign({},DEF,{cut:S.cut,carve:S.carve,sound:S.sound,k:S.k,kNote:S.kNote,kUsed:S.kUsed,done:{},readings:[]});save();}
 function doPull(){const v=parseFloat($('probe').value),now=Date.now();let f;
   if(isFinite(v)&&v>=30&&v<=200){f=Math.round(v*10)/10;S.readings.push({t:now,f});$('probe').value='';}
   else{const L=sorted().slice(-1)[0];f=L&&now-L.t<15*MIN?L.f:forecast(plan()).tgt;}
@@ -356,7 +359,7 @@ document.addEventListener('pointerdown',()=>{try{ac=ac||new(window.AudioContext|
 function beep(){if(!S.sound)return;try{navigator.vibrate&&navigator.vibrate(200);}catch(e){}if(!ac)return;try{const t=ac.currentTime;[0,.28].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.35,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.2);o.start(t+d);o.stop(t+d+.22);});}catch(e){}}
 function tick(){const p=plan(),now=Date.now(),c=card(p,now);
   $('chip').textContent=c.chip;$('act').textContent=c.act;
-  $('count').textContent=c.timer!=null?clock(c.timer):c.to!=null&&now<c.to?clock(c.to-now):'now';
+  $('count').textContent=c.big!=null?c.big:c.timer!=null?clock(c.timer):c.to!=null&&now<c.to?clock(c.to-now):'now';
   $('cl').textContent=c.timer!=null||(c.to!=null&&now<c.to)?c.cl:'';
   $('note').textContent=c.note||'';$('nowMain').classList.toggle('alert',!!c.alert);
   const sig=c.btn.join(',')+(c.alert?'!':'');if(sig!==ctxSig){ctxSig=sig;$('ctx').innerHTML=c.btn.map(b=>`<button class="btn ${c.alert?'hot':'ghost'}" type="button" data-b="${b}">${BTN[b][0]}</button>`).join('');}
@@ -408,7 +411,7 @@ $('events').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if
 $('kpct').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(!isFinite(v))return;S.k=Math.min(1.3,Math.max(.3,Math.round(v)/100));S.kNote='Set by hand.';save();});
 $('kReset').addEventListener('click',()=>{S.k=1;S.kNote='Using the model as is.';save();});
 $('learnBtn').addEventListener('click',()=>{const lr=learned();if(!lr)return;S.k=Math.round((S.k+lr.k)/2*100)/100;S.kNote=`Averaged with your ${new Date(S.pull.t).toLocaleDateString([],{month:'short',day:'numeric'})} cook (${Math.round(lr.k*100)}%).`;S.kUsed=S.pull.t;save();});
-let rs=0;$('reset').addEventListener('click',()=>{const btn=$('reset');if(!rs){rs=1;btn.textContent='Tap again to clear the log';setTimeout(()=>{rs=0;btn.textContent='Reset cook';},4000);return;}rs=0;btn.textContent='Reset cook';S=Object.assign({},DEF,{cut:S.cut,carve:S.carve,sound:S.sound,k:S.k,kNote:S.kNote,kUsed:S.kUsed,done:{},readings:[]});save();});
+let rs=0;$('reset').addEventListener('click',()=>{const btn=$('reset');if(!rs){rs=1;btn.textContent='Tap again to clear the log';setTimeout(()=>{rs=0;btn.textContent='Reset cook';},4000);return;}rs=0;btn.textContent='Reset cook';resetCook();});
 let wl=null;if(!('wakeLock' in navigator))$('wakeWrap').hidden=true;
 $('wake').addEventListener('change',async e=>{try{if(e.target.checked)wl=await navigator.wakeLock.request('screen');else{if(wl)await wl.release();wl=null;}}catch(err){e.target.checked=false;$('err').textContent='Keep-screen-on isn’t available here.';}});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&$('wake').checked){try{wl=await navigator.wakeLock.request('screen');}catch(e){}}if(document.visibilityState==='visible')render();});
